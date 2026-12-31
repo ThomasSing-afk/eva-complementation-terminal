@@ -9958,5 +9958,125 @@ dialog.eva-cmd::backdrop{background:rgba(5,6,7,.72)}
 </script>
 <!--/eva-cmd-v1-->
 
+
+<!--eva-print-v1-->
+<style id="eva-print-css">
+#eva-print-dossier{display:none}
+@media print{
+  @page{size:A4 portrait;margin:15mm 14mm 16mm;
+    @top-center{content:"NERV // INTERNAL ARCHIVE — 非官方粉絲作品";font-family:monospace;font-size:9pt;color:#444}
+    @bottom-center{content:"EVANGELION: COMPLEMENTATION TERMINAL — 列印檔案 · 第 " counter(page) " 頁";font-family:monospace;font-size:9pt;color:#444}}
+  body>*:not(#eva-print-dossier){display:none!important}
+  #eva-print-dossier{display:block!important;color:#111;background:#fff;font-size:10.5pt;line-height:1.65}
+  #eva-print-dossier *{color:#111!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;
+    animation:none!important;transition:none!important;backdrop-filter:none!important;filter:none!important;
+    position:static!important;overflow:visible!important;height:auto!important;max-height:none!important}
+  #eva-print-dossier .epd-cover{border:2px solid #111;padding:18pt 16pt;margin-bottom:14pt}
+  #eva-print-dossier .epd-cover h1{font-size:20pt;margin:4pt 0}
+  #eva-print-dossier .epd-stamp{display:inline-block;border:1.5px solid #b34700;color:#b34700!important;
+    padding:2pt 8pt;font-family:monospace;font-size:9pt;letter-spacing:.14em;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #eva-print-dossier .epd-meta{font-family:monospace;font-size:9.5pt}
+  #eva-print-dossier section{break-before:page}
+  #eva-print-dossier section.epd-first{break-before:auto}
+  #eva-print-dossier h2{break-after:avoid;font-size:15pt;border-bottom:1.5px solid #111;padding-bottom:4pt}
+  #eva-print-dossier h3{break-after:avoid}
+  #eva-print-dossier li,#eva-print-dossier tr{break-inside:avoid}
+  #eva-print-dossier img{max-width:100%;height:auto!important;border:1px solid #555}
+  #eva-print-dossier a{text-decoration:none}
+}
+</style>
+<script id="eva-print-js">
+(function(){
+  "use strict";
+  if(document.getElementById("eva-print-dossier"))return;
+  var dossier=document.createElement("div");
+  dossier.id="eva-print-dossier"; dossier.setAttribute("aria-hidden","true");
+  document.body.appendChild(dossier);
+  function $(id){return document.getElementById(id);}
+  function txt(id){var e=$(id);return e?String(e.textContent||"").trim():"";}
+  /* Filter groups: [allButtonId, searchInputId|null]. Print shows everything,
+     then the user's own filter/search is restored (ChatGPT lifecycle warning). */
+  var GROUPS=[["track-btn-all",null],["codex-cat-all","codex-search-input"],["music-era-all",null]];
+  function resetFilters(){
+    var saved=[];
+    GROUPS.forEach(function(g){
+      var all=$(g[0]); if(!all)return;
+      var wrap=all.parentElement, active=null;
+      if(wrap){var btns=wrap.querySelectorAll("button");
+        for(var i=0;i<btns.length;i++){if(btns[i].classList&&btns[i].classList.contains("is-active"))active=btns[i];}}
+      var search=g[1]?$(g[1]):null;
+      saved.push({all:all,active:active,search:search,value:search?search.value:""});
+      if(search&&search.value){search.value="";search.dispatchEvent(new Event("input",{bubbles:true}));}
+      if(active!==all)all.click();
+    });
+    return saved;
+  }
+  function restoreFilters(saved){
+    saved.forEach(function(s){
+      if(s.active&&s.active!==s.all)s.active.click();
+      if(s.search&&s.value){s.search.value=s.value;s.search.dispatchEvent(new Event("input",{bubbles:true}));}
+    });
+  }
+  var KEEP_CANVAS={"pilot-cert-canvas":1,"train-ticket-canvas":1};
+  function clean(clone){
+    var kill=clone.querySelectorAll("button,input,select,textarea,svg,script,style,video,audio,iframe");
+    for(var i=kill.length-1;i>=0;i--){if(kill[i].parentNode)kill[i].parentNode.removeChild(kill[i]);}
+    var canvases=clone.querySelectorAll("canvas");
+    for(var j=canvases.length-1;j>=0;j--){
+      var c=canvases[j],orig=c.id?$(c.id):null,replaced=false;
+      if(c.id&&KEEP_CANVAS[c.id]&&orig&&orig.width>0){
+        try{var img=document.createElement("img");
+          img.src=orig.toDataURL("image/png");img.alt=c.getAttribute("aria-label")||"證書";
+          c.parentNode.replaceChild(img,c);replaced=true;}catch(e){}
+      }
+      if(!replaced&&c.parentNode)c.parentNode.removeChild(c);
+    }
+    var hidden=clone.querySelectorAll("[aria-hidden='true']");
+    for(var k=hidden.length-1;k>=0;k--){if(hidden[k].parentNode)hidden[k].parentNode.removeChild(hidden[k]);}
+    /* Undo screen-only hiding (carousel/fade-ins) inside the clone only. */
+    var all=clone.querySelectorAll("*");
+    for(var m=0;m<all.length;m++){if(all[m].style){all[m].style.display="";all[m].style.opacity="";all[m].style.visibility="";}}
+    clone.removeAttribute("id");
+    return clone;
+  }
+  function build(){
+    var saved=resetFilters();
+    try{
+      dossier.textContent="";
+      var cover=document.createElement("div");cover.className="epd-cover";
+      var stamp=document.createElement("span");stamp.className="epd-stamp";
+      stamp.textContent="CLASSIFIED DOSSIER // 非官方粉絲作品";
+      var h1=document.createElement("h1");h1.textContent="EVANGELION: COMPLEMENTATION TERMINAL";
+      var meta=document.createElement("p");meta.className="epd-meta";
+      var lines=["列印生成時間："+new Date().toLocaleString("zh-HK")];
+      if(txt("hero-sync-readout"))lines.push("同步率讀數："+txt("hero-sync-readout"));
+      if(txt("hero-completion-readout"))lines.push("補完進度："+txt("hero-completion-readout"));
+      if(txt("timeline-progress-text"))lines.push("時間線："+txt("timeline-progress-text"));
+      lines.push("未完成項目照直標示，未記錄即未記錄——本檔案不補假數據。");
+      meta.textContent=lines.join("　｜　");
+      cover.appendChild(stamp);cover.appendChild(h1);cover.appendChild(meta);
+      dossier.appendChild(cover);
+      var ids=["sec-magi","sec-lcl","sec-timeline","sec-codex","sec-music","sec-finale","sec-complete","sec-game"];
+      ids.forEach(function(id,i){
+        var src=$(id);if(!src)return;
+        var clone=clean(src.cloneNode(true));
+        if(i===0)clone.className=(clone.className||"")+" epd-first";
+        dossier.appendChild(clone);
+      });
+    }finally{restoreFilters(saved);}
+  }
+  window.addEventListener("beforeprint",build);
+  window.addEventListener("afterprint",function(){dossier.textContent="";});
+  if(window.matchMedia){
+    var mql=window.matchMedia("print");
+    var onChange=function(e){if(e.matches)build();};
+    if(mql.addEventListener)mql.addEventListener("change",onChange);
+    else if(mql.addListener)mql.addListener(onChange);
+  }
+  window.__evaPrint={build:build};
+})();
+</script>
+<!--/eva-print-v1-->
+
 </body>
 </html>
