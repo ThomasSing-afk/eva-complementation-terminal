@@ -2890,7 +2890,161 @@ body.dummy-plug-active .v2-photo-wrap img.v2-main{transition:none}
     <!-- ===================================================================
          01. MAGI SUPERCOMPUTER DEBATE & VERDICT SYSTEM
          =================================================================== -->
-    <section id="sec-magi" class="terminal-section" aria-labelledby="title-magi">
+    
+<!--eva-ops-v1-->
+<section id="sec-ops" class="terminal-section" aria-labelledby="title-ops">
+  <div class="section-header">
+    <div>
+      <span class="section-index">MODULE 00 // OPERATIONS STATUS</span>
+      <h2 id="title-ops" class="section-title">作戰現況評估</h2>
+    </div>
+    <span class="section-code-stamp">由本機真實紀錄即時推導</span>
+  </div>
+  <div id="eva-ops-board" class="eva-ops-board" aria-live="polite"></div>
+</section>
+<style id="eva-ops-css">
+.eva-ops-board{border:1px solid #3a3e46;background:rgba(16,17,18,.72);padding:16px}
+.eva-ops-next{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.eva-ops-next p{margin:0;flex:1 1 220px;line-height:1.6}
+.eva-ops-next .eva-ops-kicker{display:block;font-family:monospace;font-size:11px;letter-spacing:.18em;color:#f07825}
+.eva-ops-go{min-height:44px;padding:10px 18px;background:none;border:1px solid #f07825;color:#f07825;font-size:15px;cursor:pointer}
+.eva-ops-go:hover{background:#f07825;color:#14100c}
+.eva-ops-go:focus-visible,.eva-ops-board summary:focus-visible{outline:3px solid #f07825;outline-offset:2px}
+.eva-ops-board details{margin-top:14px;border-top:1px dashed #3a3e46;padding-top:10px}
+.eva-ops-board summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-family:monospace;font-size:13px;letter-spacing:.08em}
+.eva-ops-list{list-style:none;margin:6px 0 0;padding:0}
+.eva-ops-list li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;padding:9px 2px;border-bottom:1px solid rgba(58,62,70,.5);line-height:1.55}
+.eva-ops-list .st{font-family:monospace;font-size:11px;letter-spacing:.14em;white-space:nowrap}
+.eva-ops-list li[data-state="done"] .st{color:#8fd18b}
+.eva-ops-list li[data-state="partial"] .st{color:#e8c15a}
+.eva-ops-list li[data-state="none"]{color:#918d84}
+.eva-ops-list li[data-state="unknown"] .st{color:#e8c15a}
+.eva-ops-list .dt{margin-left:auto;text-align:right}
+.eva-ops-records{margin:12px 0 0;color:#b9b4a8;font-size:14px;line-height:1.6}
+@media (max-width:640px){.eva-ops-list .dt{margin-left:0;text-align:left;width:100%}}
+@media print{#sec-ops{display:none!important}}
+</style>
+<script id="eva-ops-logic">
+/* Pure derivation from raw stored records. No DOM, no extra completion flags. */
+(function(g){
+  function countObj(o){return o&&typeof o==="object"?Object.keys(o).filter(function(k){return o[k];}).length:0;}
+  function derive(main,game,timelineTotal){
+    var items=[];
+    function item(id,label,target,state,detail){items.push({id:id,label:label,target:target,state:state,detail:detail});}
+    if(main===undefined){ /* unreadable */
+      ["magi|MAGI 裁決|sec-magi","lcl|LCL 同步校正|sec-lcl","timeline|時間線觀測|sec-timeline","finale|最終抉擇|sec-finale","cert|補完證書|sec-complete"].forEach(function(r){
+        var p=r.split("|");item(p[0],p[1],p[2],"unknown","紀錄讀取失敗，狀態不明");});
+    }else{
+      var m=main||{};
+      var magi=Array.isArray(m.magiHistory)?m.magiHistory.length:0;
+      item("magi","MAGI 裁決","sec-magi",magi>0?"done":"none",magi>0?("已裁決 "+magi+" 次"):"未有紀錄");
+      var peak=(typeof m.peakSync==="number"&&isFinite(m.peakSync))?m.peakSync:null;
+      item("lcl","LCL 同步校正","sec-lcl",peak!==null?"done":"none",peak!==null?("最高同步率 "+peak.toFixed(1)+"%"):"未有紀錄");
+      var watched=countObj(m.timelineLogs);
+      var total=(typeof timelineTotal==="number"&&timelineTotal>0)?timelineTotal:null;
+      var tState=watched===0?"none":(total&&watched>=total?"done":"partial");
+      item("timeline","時間線觀測","sec-timeline",tState,
+        watched===0?"未有紀錄":("已觀測 "+watched+(total?(" / "+total):"")+" 部"+(tState==="partial"?"（部分觀測）":"")));
+      item("finale","最終抉擇","sec-finale",m.finaleChoice?"done":"none",m.finaleChoice?"已做出選擇":"未有紀錄");
+      item("cert","補完證書","sec-complete",m.certIssued?"done":"none",m.certIssued?"已生成":"未發行");
+    }
+    var next=null;
+    for(var i=0;i<items.length;i++){if(items[i].state==="none"||items[i].state==="partial"){next=items[i];break;}}
+    var records=null;
+    if(game===undefined)records="作戰紀錄讀取失敗，狀態不明。";
+    else if(game){
+      var wins=typeof game.wins==="number"?game.wins:0;
+      records="作戰紀錄（只陳述，唔計主線）：勝場 "+wins+" · 已解鎖檔案卡 "+countObj(game.unlocked)+" 張 · 成就 "+countObj(game.ach)+" 項"+(game.bestRank?(" · 最佳評級 "+String(game.bestRank)):"")+"。";
+    }
+    return {items:items,next:next,records:records,
+      allDone:items.every(function(x){return x.state==="done";}),
+      anyUnknown:items.some(function(x){return x.state==="unknown";})};
+  }
+  g.__evaOpsLogic={derive:derive};
+})(typeof window!=="undefined"?window:globalThis);
+</script>
+<script id="eva-ops-js">
+(function(){
+  "use strict";
+  var board=document.getElementById("eva-ops-board");
+  if(!board||board.dataset.ready)return;
+  board.dataset.ready="1";
+  function read(key){
+    var raw=null;
+    try{raw=window.localStorage.getItem(key);}catch(e){return undefined;}
+    if(raw===null)return null;
+    try{return JSON.parse(raw);}catch(e){return undefined;}
+  }
+  function timelineTotal(){
+    var el=document.getElementById("timeline-progress-text");
+    var m=el&&el.textContent.match(/\/\s*(\d+)/);
+    return m?parseInt(m[1],10):null;
+  }
+  function jump(id){
+    var el=document.getElementById(id);if(!el)return;
+    var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
+    var h=el.querySelector("h1,h2,h3")||el;
+    if(!h.hasAttribute("tabindex"))h.setAttribute("tabindex","-1");
+    setTimeout(function(){try{h.focus({preventScroll:true});}catch(e){h.focus();}},reduce?0:350);
+  }
+  var STATE_TXT={done:"已確認",partial:"部分觀測",none:"未有紀錄",unknown:"狀態不明"};
+  function render(){
+    var r=window.__evaOpsLogic.derive(
+      read("eva_complementation_terminal_v1"),read("eva-game-v4-state"),timelineTotal());
+    board.textContent="";
+    var nextRow=document.createElement("div");nextRow.className="eva-ops-next";
+    var p=document.createElement("p");
+    var kick=document.createElement("span");kick.className="eva-ops-kicker";
+    kick.textContent="NEXT OPERATION // 下一步";
+    p.appendChild(kick);
+    var msg=document.createElement("span");
+    if(r.next)msg.textContent=r.next.state==="partial"
+      ?("「"+r.next.label+"」已開始——"+r.next.detail+"。可以返去繼續，亦可以先做其他區。")
+      :("下一步可以去「"+r.next.label+"」。未做唔代表做錯，只係未有紀錄。");
+    else if(r.anyUnknown)msg.textContent="有紀錄讀取失敗，暫時判斷唔到下一步；各區本身照常可用。";
+    else msg.textContent="主線紀錄已齊。目前冇待執行作戰——想重溫邊區都得。";
+    p.appendChild(msg);nextRow.appendChild(p);
+    if(r.next){
+      var btn=document.createElement("button");btn.type="button";btn.className="eva-ops-go";
+      btn.textContent="前往"+r.next.label;
+      (function(t){btn.addEventListener("click",function(){jump(t);});})(r.next.target);
+      nextRow.appendChild(btn);
+    }
+    board.appendChild(nextRow);
+    var det=document.createElement("details");
+    var sum=document.createElement("summary");sum.textContent="完整現況清單 // STATUS LIST";
+    det.appendChild(sum);
+    var ul=document.createElement("ul");ul.className="eva-ops-list";
+    r.items.forEach(function(it){
+      var li=document.createElement("li");li.dataset.state=it.state;
+      var st=document.createElement("span");st.className="st";st.textContent=STATE_TXT[it.state];
+      var lb=document.createElement("span");lb.textContent=it.label;
+      var dt=document.createElement("span");dt.className="dt";dt.textContent=it.detail;
+      li.appendChild(st);li.appendChild(lb);li.appendChild(dt);ul.appendChild(li);
+    });
+    det.appendChild(ul);board.appendChild(det);
+    if(r.records){
+      var rec=document.createElement("p");rec.className="eva-ops-records";
+      rec.textContent=r.records;board.appendChild(rec);
+    }
+  }
+  render();
+  window.addEventListener("storage",function(e){
+    if(!e.key||e.key==="eva_complementation_terminal_v1"||e.key==="eva-game-v4-state")render();
+  });
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)render();});
+  var timer=null;
+  document.addEventListener("click",function(){
+    if(timer)clearTimeout(timer);
+    timer=setTimeout(render,700);
+  },true);
+  window.__evaOps={render:render};
+})();
+</script>
+<!--/eva-ops-v1-->
+
+<section id="sec-magi" class="terminal-section" aria-labelledby="title-magi">
       <div class="section-header">
         <div>
           <span class="section-index">MODULE 01 // 7th BIO-COMPUTER DELIBERATION</span>
@@ -9833,6 +9987,7 @@ dialog.eva-cmd::backdrop{background:rgba(5,6,7,.72)}
     {id:"music",cat:"NAVIGATION",title:"音樂角落",keywords:["music","音樂","環境音","apple music"],run:function(){jump("sec-music");}},
     {id:"finale",cat:"NAVIGATION",title:"補完最終抉擇",keywords:["finale","抉擇","車廂","列車"],run:function(){jump("sec-finale");}},
     {id:"complete",cat:"NAVIGATION",title:"補完報告",keywords:["complete","報告","report","終點車票"],run:function(){jump("sec-complete");}},
+    {id:"ops",cat:"NAVIGATION",title:"作戰現況評估（下一步）",keywords:["ops","status","現況","進度","下一步","next"],run:function(){jump("sec-ops");}},
     {id:"game",cat:"NAVIGATION",title:"使徒迎擊作戰",keywords:["game","遊戲","作戰","battle","迎擊"],run:function(){jump("sec-game");}},
     {id:"world",cat:"SYSTEM",title:"切換世界模式（NERV 黑暗 ⇄ 晨光車站）",keywords:["mode","模式","dawn","晨光","黑暗","theme"],run:function(){clickId("btn-world-mode");}},
     {id:"archive",cat:"ARCHIVE",title:"記憶封存管理",keywords:["archive","封存","備份","backup","還原","restore"],run:function(){jump("eva-archive-panel");}},
